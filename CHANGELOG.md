@@ -30,7 +30,9 @@ OS trixie, labwc ≥ 0.20.2, Raspberry Pi 4 and 5 (arm64).
 - `waysnap keys` (Super+F1): a window listing the shortcuts actually
   installed, in French or English, following the GTK theme. Esc, a click
   outside or Super+F1 again closes it. `waysnap keys --text` prints the
-  same list in the terminal.
+  same list in the terminal. It renders with OpenGL (`GSK_RENDERER=ngl`,
+  `GDK_DISABLE=vulkan`) to avoid GTK's Vulkan warning on the Pi, unless you
+  set `GSK_RENDERER` yourself.
 - `--no-reload` for `install` and `uninstall`; the modifier is validated.
 - Debian package (`make deb`).
 

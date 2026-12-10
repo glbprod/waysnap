@@ -11,6 +11,7 @@ use crate::keys::Listing;
 use gtk::prelude::*;
 use gtk4 as gtk;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use std::ffi::OsString;
 use std::process::ExitCode;
 
 const APP_ID: &str = "io.github.glbprod.waysnap.Keys";
@@ -142,7 +143,34 @@ fn build(app: &gtk::Application, listing: &Listing) {
 }
 
 /// Ouvre la fenêtre ; si une instance est déjà ouverte, la ferme.
+/// Variables d'environnement à poser avant GTK : rendu OpenGL (`ngl`) sans
+/// sonder Vulkan. Sur Raspberry Pi, GTK 4.18 essaie Vulkan à chaque ouverture
+/// et écrit un avertissement avant de se rabattre sur OpenGL. (`gl` désigne
+/// l'ancien moteur, supprimé en 4.18.) Rien n'est imposé si l'utilisateur a
+/// déjà choisi un moteur ; un GDK_DISABLE existant est respecté.
+fn renderer_env(
+    gsk_renderer: Option<OsString>,
+    gdk_disable: Option<OsString>,
+) -> Vec<(&'static str, &'static str)> {
+    let set = |v: &Option<OsString>| v.as_ref().is_some_and(|v| !v.is_empty());
+    if set(&gsk_renderer) {
+        return vec![];
+    }
+    let mut env = vec![("GSK_RENDERER", "ngl")];
+    if !set(&gdk_disable) {
+        env.push(("GDK_DISABLE", "vulkan"));
+    }
+    env
+}
+
 pub fn run(listing: Listing) -> ExitCode {
+    // Avant toute initialisation de GTK, tant que le processus n'a qu'un fil.
+    for (k, v) in renderer_env(
+        std::env::var_os("GSK_RENDERER"),
+        std::env::var_os("GDK_DISABLE"),
+    ) {
+        std::env::set_var(k, v);
+    }
     let app = gtk::Application::builder().application_id(APP_ID).build();
     app.connect_activate(move |app| match app.active_window() {
         Some(open) => open.close(),
@@ -153,5 +181,23 @@ pub fn run(listing: Listing) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ngl_without_vulkan_unless_user_chose() {
+        let both = vec![("GSK_RENDERER", "ngl"), ("GDK_DISABLE", "vulkan")];
+        assert_eq!(renderer_env(None, None), both);
+        assert_eq!(renderer_env(Some("".into()), Some("".into())), both);
+        assert_eq!(renderer_env(Some("vulkan".into()), None), vec![]);
+        assert_eq!(renderer_env(Some("cairo".into()), None), vec![]);
+        assert_eq!(
+            renderer_env(None, Some("gl".into())),
+            vec![("GSK_RENDERER", "ngl")]
+        );
     }
 }
