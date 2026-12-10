@@ -68,18 +68,18 @@ pub fn keybind_block(o: &BlockOptions) -> String {
         );
     }
     s.push_str(&format!(
-        r#"    <!-- Half-screen snapping -->
+        r#"    <!-- Halves; two arrows in a row give a quarter (Left then Up = top-left) -->
     <keybind key="{m}-Left">
-      <action name="SnapToEdge" direction="left"/>
+      <action name="SnapToEdge" direction="left" combine="yes"/>
     </keybind>
     <keybind key="{m}-Right">
-      <action name="SnapToEdge" direction="right"/>
+      <action name="SnapToEdge" direction="right" combine="yes"/>
     </keybind>
     <keybind key="{m}-Up">
-      <action name="SnapToEdge" direction="up"/>
+      <action name="SnapToEdge" direction="up" combine="yes"/>
     </keybind>
     <keybind key="{m}-Down">
-      <action name="SnapToEdge" direction="down"/>
+      <action name="SnapToEdge" direction="down" combine="yes"/>
     </keybind>
 
     <!-- Maximize toggle -->
@@ -371,6 +371,22 @@ mod tests {
         assert!(b.contains("direction=\"down-right\""));
         assert!(!b.contains("<default"));
         assert!(!b.contains(CREATED_MARKER));
+    }
+
+    #[test]
+    fn arrows_combine_into_quarters_and_keypad_is_kept() {
+        let b = keybind_block(&opts("W"));
+        for d in ["left", "right", "up", "down"] {
+            assert!(b.contains(&format!(
+                "<action name=\"SnapToEdge\" direction=\"{d}\" combine=\"yes\"/>"
+            )));
+        }
+        for (k, d) in [("7", "up-left"), ("9", "up-right"), ("1", "down-left"), ("3", "down-right")] {
+            let bind = format!(
+                "<keybind key=\"W-KP_{k}\">\n      <action name=\"SnapToEdge\" direction=\"{d}\"/>"
+            );
+            assert!(b.contains(&bind), "missing {bind}");
+        }
     }
 
     #[test]
