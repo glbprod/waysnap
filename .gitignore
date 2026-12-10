@@ -1,6 +1,6 @@
 # Rust build artifacts
 /target/
-Cargo.lock
+
 
 # Backup files created by waysnap itself
 *.waysnap.bak
