@@ -38,3 +38,16 @@ fn gui_is_a_default_feature() {
 fn license_stays_mit() {
     assert!(MANIFEST.contains("license = \"MIT\""));
 }
+
+#[test]
+fn docs_match_the_crate_version() {
+    let v = env!("CARGO_PKG_VERSION");
+    let changelog = include_str!("../CHANGELOG.md");
+    assert!(
+        changelog.contains(&format!("\n## {v} ")),
+        "CHANGELOG has no {v} entry"
+    );
+    let readme = include_str!("../README.md");
+    assert!(readme.contains(&format!("waysnap_{v}-1_arm64.deb")));
+    assert!(readme.contains("## Uninstall"));
+}

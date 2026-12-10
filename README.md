@@ -1,171 +1,181 @@
 # waysnap
 
-Window snapping helper for **labwc** (Wayland compositor).
+Window snapping keybindings for **labwc** (Wayland), with a Super+F1 window
+that lists them.
 
-Injects `SnapToEdge` keybindings into `~/.config/labwc/rc.xml` and reloads
-labwc via SIGHUP — no daemon, no IPC, no runtime dependency.
-
----
-
-## How it works
-
-labwc exposes two mechanisms relevant to snapping:
-
-1. **`SnapToEdge` action** — native labwc action that snaps the active window
-   to a screen edge or corner. Declared as a keybinding in `rc.xml`.
-2. **SIGHUP** — sending SIGHUP to the labwc process (identified by `$LABWC_PID`)
-   triggers an immediate reload of `rc.xml`, equivalent to `labwc -r`.
-
-`waysnap install` combines both: it patches `rc.xml` to add the keybindings,
-then sends SIGHUP to apply them instantly. No restart required.
-
-```
-waysnap install
-     │
-     ├─► reads ~/.config/labwc/rc.xml
-     ├─► backs up to rc.xml.waysnap.bak
-     ├─► patches rc.xml (handles 4 cases, see below)
-     └─► kill($LABWC_PID, SIGHUP)  →  labwc reloads
-```
+`waysnap install` adds a clearly delimited block of `SnapToEdge` keybindings
+to `~/.config/labwc/rc.xml` and reloads labwc. `waysnap uninstall` takes it
+out again. There is no daemon: once installed, labwc does all the work.
 
 ---
 
-## Keybindings installed
+## Supported
+
+| | |
+|---|---|
+| System | Raspberry Pi OS trixie (64-bit) |
+| Hardware | Raspberry Pi 4, Raspberry Pi 5 (arm64) |
+| Compositor | labwc ≥ 0.20.2 (the version Raspberry Pi OS ships) |
+
+waysnap may work elsewhere (any labwc ≥ 0.20.2 session), but only the setup
+above is tested.
+
+---
+
+## What labwc already does, and what waysnap adds
+
+labwc 0.20.2 already has, **without waysnap**:
 
 | Shortcut | Action |
 |---|---|
-| `Super + Left` | Snap to left half |
-| `Super + Right` | Snap to right half |
-| `Super + Up` | Snap to top half |
-| `Super + Down` | Snap to bottom half |
-| `Super + F` | Toggle maximize |
-| `Super + KP_7` | Snap to top-left quarter |
-| `Super + KP_9` | Snap to top-right quarter |
-| `Super + KP_1` | Snap to bottom-left quarter |
-| `Super + KP_3` | Snap to bottom-right quarter |
+| `Super + ← → ↑ ↓` | Half of the screen; two arrows in a row give a quarter (`←` then `↑` = top-left) |
+| `Super + A` | Maximize / restore |
+| `Alt + Tab`, `Alt + F4`, `Super + D`… | Window switching, close, show desktop… |
 
-The modifier key defaults to `W` (Super/Logo). Use `--modifier A` for Alt, etc.
+Raspberry Pi OS adds `Ctrl + Alt + ← / →` (left / right half) and
+`Ctrl + Alt + ↑ / ↓` (maximize / restore).
 
-Multi-monitor is handled automatically by labwc: snapping always applies to
-the output where the active window currently resides.
+**waysnap adds:**
+
+- `Super + F`: maximize / restore.
+- `Super + keypad 7 / 9 / 1 / 3`: a quarter in one keystroke.
+- `Super + F1`: a window listing the shortcuts (see below).
+- A safe way in and out: a diff before anything is written, an atomic write,
+  a backup, and an uninstall that leaves no trace.
+- The same keybindings with another modifier (`--modifier A` for Alt…).
+
+waysnap also redefines `Super + arrows`, identically to labwc's defaults
+(`combine="yes"`), so they keep working when the defaults are not loaded
+(see below).
+
+> **Upgrading from 0.1.0:** the 0.1.0 block redefined `Super + arrows`
+> *without* `combine="yes"`, which disabled quarter snapping. Run
+> `waysnap install` again to fix it.
 
 ---
 
-## rc.xml patch logic
+## Shortcuts installed
 
-`waysnap` handles four states of `rc.xml`:
-
-| State | Action |
+| Shortcut | Action |
 |---|---|
-| File does not exist | Creates a minimal valid `rc.xml` with the snippet |
-| Already contains `<!-- waysnap: -->` | Replaces the existing block in-place |
-| Root tag is self-closing (`<openbox_config ... />`) | Expands it to a proper open/close pair, then inserts snippet |
-| Normal open/close root tag | Inserts snippet before `</labwc_config>` or `</openbox_config>` |
+| `Super + ←` / `→` | Left / right half |
+| `Super + ↑` / `↓` | Top / bottom half |
+| Two arrows in a row | Quarter (`←` then `↑` = top-left) |
+| `Super + F` | Maximize / restore |
+| `Super + keypad 7` / `9` | Top-left / top-right quarter |
+| `Super + keypad 1` / `3` | Bottom-left / bottom-right quarter |
+| `Super + F1` | Show / hide the shortcut window |
 
-Both `<labwc_config>` (native labwc format) and `<openbox_config>` (OpenBox
-compatibility format) are supported as root elements.
-
-A backup of the original file is written to `rc.xml.waysnap.bak` on the first
-modification. It is never overwritten afterwards, so it always holds your
-pre-waysnap `rc.xml`.
-
----
-
-## XML snippet injected
-
-```xml
-<!-- waysnap: window snapping keybindings (modifier=W) -->
-<keyboard>
-  <!-- Half-screen snapping -->
-  <keybind key="W-Left">
-    <action name="SnapToEdge" direction="left"/>
-  </keybind>
-  <keybind key="W-Right">
-    <action name="SnapToEdge" direction="right"/>
-  </keybind>
-  <keybind key="W-Up">
-    <action name="SnapToEdge" direction="up"/>
-  </keybind>
-  <keybind key="W-Down">
-    <action name="SnapToEdge" direction="down"/>
-  </keybind>
-
-  <!-- Maximize toggle -->
-  <keybind key="W-f">
-    <action name="ToggleMaximize"/>
-  </keybind>
-
-  <!-- Quarter snapping -->
-  <keybind key="W-KP_7">
-    <action name="SnapToEdge" direction="up-left"/>
-  </keybind>
-  <keybind key="W-KP_9">
-    <action name="SnapToEdge" direction="up-right"/>
-  </keybind>
-  <keybind key="W-KP_1">
-    <action name="SnapToEdge" direction="down-left"/>
-  </keybind>
-  <keybind key="W-KP_3">
-    <action name="SnapToEdge" direction="down-right"/>
-  </keybind>
-</keyboard>
-<!-- end waysnap -->
-```
+The shortcut window lists the shortcuts actually installed (it reads the
+block in your `rc.xml`, so it shows your modifier). It follows your GTK theme,
+speaks French or English according to `LANG`, and closes with `Esc`, a click
+outside, or `Super + F1` again. `waysnap keys --text` prints the same list in
+the terminal.
 
 ---
 
-## Usage
+## Install
+
+### Debian package (recommended)
+
+Download `waysnap_0.2.0-1_arm64.deb` from the release page, then:
 
 ```sh
-# Install keybindings and reload labwc immediately
-waysnap install
-
-# Use Alt instead of Super
-waysnap install --modifier A
-
-# Print the XML snippet without touching any file
-waysnap show-config
-
-# Reload labwc without modifying rc.xml
-waysnap reload
+sudo apt install ./waysnap_0.2.0-1_arm64.deb
+waysnap install --dry-run   # see exactly what would change
+waysnap install             # write it and reload labwc
 ```
 
----
+The package only installs `/usr/bin/waysnap` and its documentation. Each user
+who wants the shortcuts then runs `waysnap install` in their own session.
 
-## Build & install
+### From source
 
 ```sh
-# Debug build
-make build
-
-# Optimized native build
-make release
-
-# Install to ~/.local/bin
-make install
-
-# Cross-compile for aarch64 (Raspberry Pi 64-bit)
-# Requires: rustup target add aarch64-unknown-linux-gnu
-#           apt install gcc-aarch64-linux-gnu
-make cross
-make install-cross
-
-# Run unit tests
-make test
+sudo apt install libgtk-4-dev libgtk4-layer-shell-dev   # for the window
+make release && make install          # to ~/.local/bin
+make deb                              # or build the .deb (needs cargo-deb)
 ```
+
+Without GTK, build the terminal-only variant:
+`cargo build --release --no-default-features`.
 
 ---
 
-## Requirements
+## Commands
 
-| Requirement | Details |
-|---|---|
-| labwc | ≥ 0.6 (SnapToEdge was introduced around 0.6) |
-| `$LABWC_PID` | Set automatically by labwc at startup |
-| `$HOME` or `$XDG_CONFIG_HOME` | Used to locate `rc.xml` |
-| Rust | 1.65+ (edition 2021) |
+```sh
+waysnap install [--modifier W] [--dry-run] [--no-reload]
+waysnap uninstall [--restore] [--dry-run] [--no-reload]
+waysnap keys [--text]
+waysnap show-config [--modifier W]    # print the block, change nothing
+waysnap reload                        # same as `labwc -r`
+```
 
-No runtime dependencies. The binary links only against libc (`kill` syscall).
+`--modifier` takes labwc modifiers: `W` (Super), `A` (Alt), `C` (Ctrl),
+`S` (Shift), `M`, `H`, or a combination such as `C-A`.
+
+---
+
+## Uninstall
+
+```sh
+waysnap uninstall           # every user who ran `waysnap install`
+sudo apt remove waysnap
+```
+
+`waysnap uninstall` removes only the waysnap block and reloads labwc; the
+rest of your `rc.xml` is left as it is. If waysnap had created `rc.xml` and
+you did not add anything to it, the file is deleted. The backup
+`rc.xml.waysnap.bak` (your `rc.xml` from before the first `waysnap install`)
+is kept; delete it once you no longer need it.
+
+`waysnap uninstall --restore` instead puts that backup back and deletes it.
+**It undoes every change made to `rc.xml` since the first install**, not only
+waysnap's: check with `waysnap uninstall --restore --dry-run` first.
+
+---
+
+## How waysnap edits rc.xml
+
+- The block sits between `<!-- waysnap: ... -->` and `<!-- end waysnap -->`.
+  Everything outside it is yours and is never changed. Installing again
+  replaces the block: running `waysnap install` twice gives the same file.
+- The file is written atomically (temporary file, then rename) with its
+  permissions kept; a symlinked `rc.xml` stays a symlink.
+- A malformed `rc.xml`, or a waysnap block that is incomplete or present
+  twice, is refused: nothing is written.
+- **labwc's default keybindings.** labwc only loads its defaults (Alt+Tab,
+  Alt+F4…) when it reads no keybindings at all, or when a file contains
+  `<keyboard><default /></keyboard>`. waysnap adds `<default />` to its block
+  only when nothing else would keep them. Raspberry Pi OS starts labwc with
+  `-m`, so `/etc/xdg/labwc/rc.xml`, which already has `<default />`, is
+  read too. waysnap then adds nothing, because a second `<default />` would
+  override the system's own keybindings, such as the volume keys.
+- Without `-m`, your `rc.xml` hides the system one entirely. If you have no
+  `rc.xml` yet, waysnap starts from a copy of the system one so none of its
+  settings are lost.
+
+---
+
+## Known limitations
+
+- `sudo apt remove waysnap` cannot edit users' `rc.xml`: run
+  `waysnap uninstall` first, or the shortcuts stay (and `Super + F1` does
+  nothing).
+- waysnap finds out whether labwc runs with `-m` through `$LABWC_PID`. Run
+  `waysnap install` from inside your labwc session. Run from elsewhere, it
+  assumes no `-m` and says so.
+- `Super + F1` runs `waysnap keys` through `$PATH`: the binary must be in
+  `/usr/bin` (package) or in a directory on labwc's `PATH`.
+- The shortcut window needs a session D-Bus to stay single-instance, and the
+  layer-shell protocol to sit above other windows. Elsewhere it opens as an
+  ordinary window that closes when it loses focus.
+- `rc.xml` is edited as text, not parsed as XML. Unusual layouts (closing
+  root tag on the same line as other content, `<keybind>` inside CDATA…)
+  are handled conservatively, but not exhaustively.
+- Only halves and quarters. Custom regions (thirds, 2/3 + 1/3) and arranging
+  several windows at once are planned for 0.3.
 
 ---
 
@@ -173,13 +183,26 @@ No runtime dependencies. The binary links only against libc (`kill` syscall).
 
 ```
 waysnap/
-├── Cargo.toml        — clap 4 only; release profile optimized for size
-├── Makefile          — build / install / cross-compile targets
-├── rc.xml.demo       — annotated example rc.xml for reference
-└── src/
-    ├── main.rs       — CLI (install / show-config / reload)
-    └── labwc_ipc.rs  — rc.xml patching logic + SIGHUP
+├── Cargo.toml        — clap; GTK4 + gtk4-layer-shell behind the `gui` feature; cargo-deb metadata
+├── Makefile          — build / install / deb targets
+├── CHANGELOG.md
+├── rc.xml.demo       — annotated example rc.xml
+├── src/
+│   ├── main.rs       — CLI (install / uninstall / keys / show-config / reload)
+│   ├── rcxml.rs      — rc.xml text transformations (block, <default />, plans)
+│   ├── labwc.rs      — paths, -m detection, SIGHUP
+│   ├── fsops.rs      — atomic write, backup
+│   ├── diff.rs       — unified diff for --dry-run
+│   ├── keys.rs       — installed shortcut list, French / English
+│   └── gui.rs        — shortcut window (feature `gui`)
+└── tests/            — end-to-end tests in a temporary XDG_CONFIG_HOME
 ```
+
+---
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ---
 
