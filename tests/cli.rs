@@ -172,3 +172,78 @@ fn malformed_rc_xml_is_left_untouched() {
     assert_eq!(fs::read_to_string(s.rc()).unwrap(), "<labwc_config>\n");
     assert!(!s.bak().exists());
 }
+
+#[test]
+fn install_then_uninstall_on_empty_config_leaves_nothing() {
+    let s = Sandbox::new();
+    s.run(&["install"]);
+    s.run(&["uninstall"]);
+    assert!(s.files().is_empty(), "left behind: {:?}", s.files());
+}
+
+#[test]
+fn install_then_uninstall_restores_user_file_and_keeps_backup() {
+    let s = Sandbox::new();
+    fs::create_dir_all(s.rc().parent().unwrap()).unwrap();
+    fs::write(s.rc(), USER_RC).unwrap();
+    s.run(&["install"]);
+    s.run(&["uninstall"]);
+    assert_eq!(fs::read_to_string(s.rc()).unwrap(), USER_RC);
+    assert_eq!(s.files(), ["labwc", "labwc/rc.xml", "labwc/rc.xml.waysnap.bak"]);
+}
+
+#[test]
+fn uninstall_restore_puts_backup_back_and_removes_it() {
+    let s = Sandbox::new();
+    fs::create_dir_all(s.rc().parent().unwrap()).unwrap();
+    fs::write(s.rc(), USER_RC).unwrap();
+    s.run(&["install"]);
+    // Modification faite après l'installation : --restore revient à l'original.
+    let edited = fs::read_to_string(s.rc()).unwrap().replace("A-x", "A-y");
+    fs::write(s.rc(), edited).unwrap();
+    s.run(&["uninstall", "--restore"]);
+    assert_eq!(fs::read_to_string(s.rc()).unwrap(), USER_RC);
+    assert_eq!(s.files(), ["labwc", "labwc/rc.xml"]);
+}
+
+#[test]
+fn uninstall_restore_without_backup_on_created_file_deletes_it() {
+    let s = Sandbox::new();
+    s.run(&["install"]);
+    s.run(&["uninstall", "--restore"]);
+    assert!(s.files().is_empty(), "left behind: {:?}", s.files());
+}
+
+#[test]
+fn uninstall_restore_without_backup_on_user_file_fails() {
+    let s = Sandbox::new();
+    fs::create_dir_all(s.rc().parent().unwrap()).unwrap();
+    fs::write(s.rc(), USER_RC).unwrap();
+    s.run(&["install"]);
+    fs::remove_file(s.bak()).unwrap();
+    let before = fs::read(s.rc()).unwrap();
+    s.run_fail(&["uninstall", "--restore"]);
+    assert_eq!(fs::read(s.rc()).unwrap(), before);
+}
+
+#[test]
+fn uninstall_when_not_installed_changes_nothing() {
+    let s = Sandbox::new();
+    s.run(&["uninstall"]);
+    assert!(s.files().is_empty());
+    fs::create_dir_all(s.rc().parent().unwrap()).unwrap();
+    fs::write(s.rc(), USER_RC).unwrap();
+    s.run(&["uninstall"]);
+    assert_eq!(fs::read_to_string(s.rc()).unwrap(), USER_RC);
+    assert_eq!(s.files(), ["labwc", "labwc/rc.xml"]);
+}
+
+#[test]
+fn uninstall_dry_run_writes_nothing() {
+    let s = Sandbox::new();
+    s.run(&["install"]);
+    let before = fs::read(s.rc()).unwrap();
+    let out = s.run(&["uninstall", "--dry-run"]);
+    assert!(String::from_utf8_lossy(&out.stdout).contains("+++ /dev/null"));
+    assert_eq!(fs::read(s.rc()).unwrap(), before);
+}

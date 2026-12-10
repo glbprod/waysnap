@@ -5,6 +5,7 @@ mod rcxml;
 
 use clap::{Parser, Subcommand};
 use rcxml::Merge;
+use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -33,6 +34,18 @@ enum Command {
         #[arg(long)]
         no_reload: bool,
     },
+    /// Remove the waysnap block from rc.xml and reload labwc
+    Uninstall {
+        /// Put back rc.xml.waysnap.bak (your rc.xml from before waysnap) and delete it
+        #[arg(long)]
+        restore: bool,
+        /// Show the changes as a diff without writing anything
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not reload labwc after writing
+        #[arg(long)]
+        no_reload: bool,
+    },
     /// Print the XML block to add by hand (no file is modified)
     ShowConfig {
         /// Modifier: W=Super, A=Alt, C=Ctrl, S=Shift, or a combination such as C-A
@@ -50,6 +63,11 @@ fn main() -> ExitCode {
             dry_run,
             no_reload,
         } => install(&modifier, dry_run, no_reload),
+        Command::Uninstall {
+            restore,
+            dry_run,
+            no_reload,
+        } => uninstall(restore, dry_run, no_reload),
         Command::ShowConfig { modifier } => rcxml::validate_modifier(&modifier).map(|()| {
             print!(
                 "{}",
@@ -127,6 +145,63 @@ fn install(modifier: &str, dry_run: bool, no_reload: bool) -> Result<(), String>
     fsops::backup_once(&rc).map_err(io_err(&rc))?;
     fsops::write_atomic(&rc, &plan.content).map_err(io_err(&rc))?;
     eprintln!("waysnap: keybindings written to {}", rc.display());
+    reload_after_write(no_reload);
+    Ok(())
+}
+
+/// Résultat voulu pour rc.xml : `None` = fichier supprimé.
+fn uninstall(restore: bool, dry_run: bool, no_reload: bool) -> Result<(), String> {
+    let rc = labwc::rc_xml_path()?;
+    let bak = fsops::backup_path(&rc);
+    let current = fsops::read_optional(&rc).map_err(io_err(&rc))?;
+    let backup = fsops::read_optional(&bak).map_err(io_err(&bak))?;
+    let plan = rcxml::plan_uninstall(current.as_deref(), &labwc::system_rcs())?;
+
+    let target: Option<String> = match (restore, &backup, plan) {
+        (true, Some(b), _) => Some(b.clone()),
+        (true, None, rcxml::UninstallPlan::Write(_)) => {
+            return Err(format!(
+                "no backup at {}: run `waysnap uninstall` without --restore",
+                bak.display()
+            ))
+        }
+        (_, _, rcxml::UninstallPlan::Nothing) => {
+            eprintln!("waysnap: no waysnap block in {}", rc.display());
+            return Ok(());
+        }
+        (_, _, rcxml::UninstallPlan::Write(c)) => Some(c),
+        (_, _, rcxml::UninstallPlan::Delete) => None,
+    };
+
+    if dry_run {
+        print_diff(&rc, current.as_deref(), target.as_deref());
+        if restore && backup.is_some() {
+            println!("waysnap: {} would be deleted", bak.display());
+        }
+        return Ok(());
+    }
+
+    match &target {
+        Some(c) => fsops::write_atomic(&rc, c).map_err(io_err(&rc))?,
+        None => {
+            fs::remove_file(&rc).map_err(io_err(&rc))?;
+            // Le dossier labwc/ n'est retiré que s'il est vide.
+            if let Some(dir) = rc.parent() {
+                let _ = fs::remove_dir(dir);
+            }
+        }
+    }
+    if restore && backup.is_some() {
+        fs::remove_file(&bak).map_err(io_err(&bak))?;
+        eprintln!("waysnap: {} restored from backup", rc.display());
+    } else if target.is_none() {
+        eprintln!("waysnap: removed {} (it was created by waysnap)", rc.display());
+    } else {
+        eprintln!("waysnap: waysnap block removed from {}", rc.display());
+        if backup.is_some() {
+            eprintln!("waysnap: your original rc.xml is still in {}", bak.display());
+        }
+    }
     reload_after_write(no_reload);
     Ok(())
 }

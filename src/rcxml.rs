@@ -309,6 +309,33 @@ pub fn plan_install(
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UninstallPlan {
+    /// Pas de rc.xml ou pas de bloc waysnap.
+    Nothing,
+    /// Nouveau contenu, sans le bloc.
+    Write(String),
+    /// waysnap avait créé le fichier et l'utilisateur n'y a rien ajouté.
+    Delete,
+}
+
+/// Calcule l'effet de `waysnap uninstall` (sans --restore).
+pub fn plan_uninstall(current: Option<&str>, system: &[String]) -> Result<UninstallPlan, String> {
+    let Some(cur) = current else {
+        return Ok(UninstallPlan::Nothing);
+    };
+    if block_range(cur)?.is_none() {
+        return Ok(UninstallPlan::Nothing);
+    }
+    let stripped = remove_block(cur)?;
+    let untouched = stripped == MINIMAL_EMPTY || system.contains(&stripped);
+    Ok(if is_created_file(cur)? && untouched {
+        UninstallPlan::Delete
+    } else {
+        UninstallPlan::Write(stripped)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -501,5 +528,51 @@ mod tests {
         assert!(again.contains(CREATED_MARKER));
         assert!(again.contains("key=\"A-Left\"") && !again.contains("key=\"W-Left\""));
         assert_eq!(again.matches(START_MARKER).count(), 1);
+    }
+
+    #[test]
+    fn uninstall_nothing_to_do() {
+        assert_eq!(plan_uninstall(None, &[]).unwrap(), UninstallPlan::Nothing);
+        assert_eq!(
+            plan_uninstall(Some(PI_SYSTEM), &[]).unwrap(),
+            UninstallPlan::Nothing
+        );
+    }
+
+    #[test]
+    fn uninstall_restores_user_file_exactly() {
+        let installed = plan_install(Some(PI_SYSTEM), Merge::Off, &[], "W").unwrap().content;
+        assert_eq!(
+            plan_uninstall(Some(&installed), &[]).unwrap(),
+            UninstallPlan::Write(PI_SYSTEM.into())
+        );
+    }
+
+    #[test]
+    fn uninstall_deletes_file_created_by_waysnap() {
+        let sys = [PI_SYSTEM.to_string()];
+        for merge in [Merge::On, Merge::Off, Merge::Unknown] {
+            let created = plan_install(None, merge, &sys, "W").unwrap().content;
+            assert_eq!(
+                plan_uninstall(Some(&created), &sys).unwrap(),
+                UninstallPlan::Delete
+            );
+        }
+    }
+
+    #[test]
+    fn uninstall_keeps_created_file_edited_by_user() {
+        let created = plan_install(None, Merge::Unknown, &[], "W").unwrap().content;
+        let edited = created.replace("<labwc_config>\n", "<labwc_config>\n  <theme/>\n");
+        assert_eq!(
+            plan_uninstall(Some(&edited), &[]).unwrap(),
+            UninstallPlan::Write(MINIMAL_EMPTY.replace("<labwc_config>\n", "<labwc_config>\n  <theme/>\n"))
+        );
+    }
+
+    #[test]
+    fn uninstall_refuses_broken_block() {
+        let broken = "<labwc_config>\n  <!-- waysnap: x -->\n</labwc_config>\n";
+        assert!(plan_uninstall(Some(broken), &[]).is_err());
     }
 }
