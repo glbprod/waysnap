@@ -13,7 +13,10 @@ use std::path::PathBuf;
 
 /// `$XDG_CONFIG_HOME`, ou `$HOME/.config` (une valeur vide vaut absence).
 fn config_home_from(xdg: Option<OsString>, home: Option<OsString>) -> Result<PathBuf, String> {
-    match (xdg.filter(|v| !v.is_empty()), home.filter(|v| !v.is_empty())) {
+    match (
+        xdg.filter(|v| !v.is_empty()),
+        home.filter(|v| !v.is_empty()),
+    ) {
         (Some(x), _) => Ok(PathBuf::from(x)),
         (None, Some(h)) => Ok(PathBuf::from(h).join(".config")),
         (None, None) => Err("neither $XDG_CONFIG_HOME nor $HOME is set".into()),
@@ -145,7 +148,10 @@ mod tests {
         assert!(has_merge_flag(&args(&["-s", "foo", "-m"])));
         assert!(!has_merge_flag(&args(&[])));
         assert!(!has_merge_flag(&args(&["-d"])));
-        assert!(!has_merge_flag(&args(&["-s", "-m"])), "-m is the value of -s");
+        assert!(
+            !has_merge_flag(&args(&["-s", "-m"])),
+            "-m is the value of -s"
+        );
         assert!(!has_merge_flag(&args(&["-C", "-m"])));
         assert!(!has_merge_flag(&args(&["-sm"])), "m is the value of -s");
         assert!(!has_merge_flag(&args(&["--startup", "-m"])));

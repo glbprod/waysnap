@@ -48,7 +48,7 @@ impl Sandbox {
             .env("XDG_CONFIG_HOME", self.home())
             .env("XDG_CONFIG_DIRS", self.root.join("sys"))
             .env_remove("LABWC_PID")
-            .env("LANG", "C")
+            .env("LC_ALL", "C")
             .output()
             .unwrap();
         assert!(
@@ -189,7 +189,10 @@ fn install_then_uninstall_restores_user_file_and_keeps_backup() {
     s.run(&["install"]);
     s.run(&["uninstall"]);
     assert_eq!(fs::read_to_string(s.rc()).unwrap(), USER_RC);
-    assert_eq!(s.files(), ["labwc", "labwc/rc.xml", "labwc/rc.xml.waysnap.bak"]);
+    assert_eq!(
+        s.files(),
+        ["labwc", "labwc/rc.xml", "labwc/rc.xml.waysnap.bak"]
+    );
 }
 
 #[test]
@@ -246,4 +249,36 @@ fn uninstall_dry_run_writes_nothing() {
     let out = s.run(&["uninstall", "--dry-run"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("+++ /dev/null"));
     assert_eq!(fs::read(s.rc()).unwrap(), before);
+}
+
+#[test]
+fn keys_text_lists_installed_shortcuts_in_both_languages() {
+    let s = Sandbox::new();
+    s.run(&["install", "--modifier", "A"]);
+    let out = s.run(&["keys", "--text"]);
+    let en = String::from_utf8_lossy(&out.stdout);
+    assert!(en.contains("Alt + ←"), "{en}");
+    assert!(en.contains("Alt + F1"));
+    let fr = Command::new(env!("CARGO_BIN_EXE_waysnap"))
+        .args(["keys", "--text"])
+        .env("XDG_CONFIG_HOME", s.home())
+        .env_remove("LC_ALL")
+        .env_remove("LC_MESSAGES")
+        .env("LANG", "fr_FR.UTF-8")
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&fr.stdout).contains("Moitié gauche"));
+}
+
+#[test]
+fn keys_text_without_install_fails_with_hint() {
+    let s = Sandbox::new();
+    let out = Command::new(env!("CARGO_BIN_EXE_waysnap"))
+        .args(["keys", "--text"])
+        .env("XDG_CONFIG_HOME", s.home())
+        .env("LC_ALL", "C")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("waysnap install"));
 }

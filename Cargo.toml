@@ -9,8 +9,16 @@ authors = []
 name = "waysnap"
 path = "src/main.rs"
 
+[features]
+default = ["gui"]
+# Fenêtre `waysnap keys` (GTK4 + gtk4-layer-shell). Sans elle, `waysnap keys`
+# affiche la liste dans le terminal.
+gui = ["dep:gtk4", "dep:gtk4-layer-shell"]
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+gtk4 = { version = "0.11", optional = true, features = ["v4_12"] }
+gtk4-layer-shell = { version = "0.9", optional = true }
 
 [profile.release]
 opt-level = "z"

@@ -87,6 +87,11 @@ pub fn keybind_block(o: &BlockOptions) -> String {
       <action name="ToggleMaximize"/>
     </keybind>
 
+    <!-- Shortcut help window (waysnap keys) -->
+    <keybind key="{m}-F1">
+      <action name="Execute" command="waysnap keys"/>
+    </keybind>
+
     <!-- Quarter snapping (numeric keypad) -->
     <keybind key="{m}-KP_7">
       <action name="SnapToEdge" direction="up-left"/>
@@ -146,7 +151,7 @@ pub fn remove_block(content: &str) -> Result<String, String> {
 }
 
 /// Supprime les commentaires XML, pour ne pas compter du XML commenté.
-fn strip_comments(content: &str) -> String {
+pub fn strip_comments(content: &str) -> String {
     let mut out = String::with_capacity(content.len());
     let mut rest = content;
     while let Some(i) = rest.find("<!--") {
@@ -224,12 +229,14 @@ pub fn needs_default(user_outside_block: &str, merge: Merge, system: &[String]) 
 /// du `>`, nom de la balise).
 fn self_closing_root(content: &str) -> Option<(usize, usize, &'static str)> {
     let c = content;
-    ["labwc_config", "openbox_config"].into_iter().find_map(|name| {
-        let i = tag_positions(c, name).next()?;
-        let gt = i + c[i..].find('>')?;
-        let slash = c[..gt].trim_end().len().checked_sub(1)?;
-        (c.as_bytes()[slash] == b'/').then_some((slash, gt, name))
-    })
+    ["labwc_config", "openbox_config"]
+        .into_iter()
+        .find_map(|name| {
+            let i = tag_positions(c, name).next()?;
+            let gt = i + c[i..].find('>')?;
+            let slash = c[..gt].trim_end().len().checked_sub(1)?;
+            (c.as_bytes()[slash] == b'/').then_some((slash, gt, name))
+        })
 }
 
 /// Insère le bloc dans un rc.xml qui n'en a pas.
@@ -369,6 +376,9 @@ mod tests {
         assert!(b.ends_with("  <!-- end waysnap -->\n"));
         assert!(b.contains("key=\"W-Left\""));
         assert!(b.contains("direction=\"down-right\""));
+        assert!(b.contains(
+            "<keybind key=\"W-F1\">\n      <action name=\"Execute\" command=\"waysnap keys\"/>"
+        ));
         assert!(!b.contains("<default"));
         assert!(!b.contains(CREATED_MARKER));
     }
@@ -381,7 +391,12 @@ mod tests {
                 "<action name=\"SnapToEdge\" direction=\"{d}\" combine=\"yes\"/>"
             )));
         }
-        for (k, d) in [("7", "up-left"), ("9", "up-right"), ("1", "down-left"), ("3", "down-right")] {
+        for (k, d) in [
+            ("7", "up-left"),
+            ("9", "up-right"),
+            ("1", "down-left"),
+            ("3", "down-right"),
+        ] {
             let bind = format!(
                 "<keybind key=\"W-KP_{k}\">\n      <action name=\"SnapToEdge\" direction=\"{d}\"/>"
             );
@@ -424,7 +439,8 @@ mod tests {
 
     #[test]
     fn insert_into_self_closing_root() {
-        let xml = "<?xml version=\"1.0\"?>\n<openbox_config xmlns=\"http://openbox.org/3.4/rc\"/>\n";
+        let xml =
+            "<?xml version=\"1.0\"?>\n<openbox_config xmlns=\"http://openbox.org/3.4/rc\"/>\n";
         let out = insert_block(xml, &keybind_block(&opts("W"))).unwrap();
         assert!(out.contains("<openbox_config xmlns=\"http://openbox.org/3.4/rc\">\n"));
         assert!(out.ends_with("  <!-- end waysnap -->\n</openbox_config>\n"));
@@ -466,7 +482,8 @@ mod tests {
 
     #[test]
     fn keyboard_info_counts_and_ignores_comments() {
-        let xml = "<labwc_config>\n<!-- <keybind key=\"x\"/> -->\n<keyboard>\n<keybind key=\"A-x\">\
+        let xml =
+            "<labwc_config>\n<!-- <keybind key=\"x\"/> -->\n<keyboard>\n<keybind key=\"A-x\">\
             </keybind>\n<keybindings/>\n</keyboard>\n<mouse><default/></mouse>\n</labwc_config>";
         let k = keyboard_info(xml);
         assert_eq!(k.keybinds, 1);
@@ -496,7 +513,11 @@ mod tests {
     #[test]
     fn default_added_when_merged_system_rc_has_no_keybinds() {
         let sys = "<labwc_config>\n  <theme/>\n</labwc_config>\n".to_string();
-        assert!(plan_install(None, Merge::On, &[sys], "W").unwrap().include_default);
+        assert!(
+            plan_install(None, Merge::On, &[sys], "W")
+                .unwrap()
+                .include_default
+        );
     }
 
     #[test]
@@ -539,8 +560,12 @@ mod tests {
 
     #[test]
     fn reinstall_keeps_created_marker_and_changes_modifier() {
-        let once = plan_install(None, Merge::Unknown, &[], "W").unwrap().content;
-        let again = plan_install(Some(&once), Merge::Unknown, &[], "A").unwrap().content;
+        let once = plan_install(None, Merge::Unknown, &[], "W")
+            .unwrap()
+            .content;
+        let again = plan_install(Some(&once), Merge::Unknown, &[], "A")
+            .unwrap()
+            .content;
         assert!(again.contains(CREATED_MARKER));
         assert!(again.contains("key=\"A-Left\"") && !again.contains("key=\"W-Left\""));
         assert_eq!(again.matches(START_MARKER).count(), 1);
@@ -557,7 +582,9 @@ mod tests {
 
     #[test]
     fn uninstall_restores_user_file_exactly() {
-        let installed = plan_install(Some(PI_SYSTEM), Merge::Off, &[], "W").unwrap().content;
+        let installed = plan_install(Some(PI_SYSTEM), Merge::Off, &[], "W")
+            .unwrap()
+            .content;
         assert_eq!(
             plan_uninstall(Some(&installed), &[]).unwrap(),
             UninstallPlan::Write(PI_SYSTEM.into())
@@ -578,11 +605,15 @@ mod tests {
 
     #[test]
     fn uninstall_keeps_created_file_edited_by_user() {
-        let created = plan_install(None, Merge::Unknown, &[], "W").unwrap().content;
+        let created = plan_install(None, Merge::Unknown, &[], "W")
+            .unwrap()
+            .content;
         let edited = created.replace("<labwc_config>\n", "<labwc_config>\n  <theme/>\n");
         assert_eq!(
             plan_uninstall(Some(&edited), &[]).unwrap(),
-            UninstallPlan::Write(MINIMAL_EMPTY.replace("<labwc_config>\n", "<labwc_config>\n  <theme/>\n"))
+            UninstallPlan::Write(
+                MINIMAL_EMPTY.replace("<labwc_config>\n", "<labwc_config>\n  <theme/>\n")
+            )
         );
     }
 

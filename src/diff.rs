@@ -134,7 +134,10 @@ mod tests {
 
     #[test]
     fn deletion_to_empty() {
-        assert_eq!(unified("a\n", "", "x", "y"), "--- x\n+++ y\n@@ -1,1 +0,0 @@\n-a\n");
+        assert_eq!(
+            unified("a\n", "", "x", "y"),
+            "--- x\n+++ y\n@@ -1,1 +0,0 @@\n-a\n"
+        );
     }
 
     #[test]

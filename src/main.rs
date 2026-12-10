@@ -1,5 +1,8 @@
 mod diff;
 mod fsops;
+#[cfg(feature = "gui")]
+mod gui;
+mod keys;
 mod labwc;
 mod rcxml;
 
@@ -52,12 +55,19 @@ enum Command {
         #[arg(long, default_value = "W")]
         modifier: String,
     },
+    /// Show the installed shortcuts (window; run again or press Esc to close)
+    Keys {
+        /// Print the list in the terminal instead (works without GTK)
+        #[arg(long)]
+        text: bool,
+    },
     /// Reload labwc's configuration (SIGHUP to $LABWC_PID)
     Reload,
 }
 
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
+        Command::Keys { text } => return keys_command(text),
         Command::Install {
             modifier,
             dry_run,
@@ -95,8 +105,16 @@ fn io_err(path: &Path) -> impl Fn(std::io::Error) -> String + '_ {
 
 fn print_diff(path: &Path, old: Option<&str>, new: Option<&str>) {
     let shown = path.display().to_string();
-    let from = if old.is_some() { shown.as_str() } else { "/dev/null" };
-    let to = if new.is_some() { shown.as_str() } else { "/dev/null" };
+    let from = if old.is_some() {
+        shown.as_str()
+    } else {
+        "/dev/null"
+    };
+    let to = if new.is_some() {
+        shown.as_str()
+    } else {
+        "/dev/null"
+    };
     let d = diff::unified(old.unwrap_or(""), new.unwrap_or(""), from, to);
     if d.is_empty() {
         println!("waysnap: no change to {shown}");
@@ -195,13 +213,39 @@ fn uninstall(restore: bool, dry_run: bool, no_reload: bool) -> Result<(), String
         fs::remove_file(&bak).map_err(io_err(&bak))?;
         eprintln!("waysnap: {} restored from backup", rc.display());
     } else if target.is_none() {
-        eprintln!("waysnap: removed {} (it was created by waysnap)", rc.display());
+        eprintln!(
+            "waysnap: removed {} (it was created by waysnap)",
+            rc.display()
+        );
     } else {
         eprintln!("waysnap: waysnap block removed from {}", rc.display());
         if backup.is_some() {
-            eprintln!("waysnap: your original rc.xml is still in {}", bak.display());
+            eprintln!(
+                "waysnap: your original rc.xml is still in {}",
+                bak.display()
+            );
         }
     }
     reload_after_write(no_reload);
     Ok(())
+}
+
+fn keys_command(text: bool) -> ExitCode {
+    let rc = match labwc::rc_xml_path() {
+        Ok(p) => fsops::read_optional(&p).ok().flatten(),
+        Err(_) => None,
+    };
+    let listing = keys::listing(rc.as_deref(), keys::lang());
+    #[cfg(feature = "gui")]
+    if !text {
+        return gui::run(listing);
+    }
+    #[cfg(not(feature = "gui"))]
+    let _ = text;
+    print!("{}", keys::render_text(&listing));
+    if listing.installed {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
