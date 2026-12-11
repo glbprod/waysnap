@@ -23,13 +23,13 @@ window.waysnap-keys { background: none; }
   color: @window_fg_color;
   border: 1px solid alpha(currentColor, 0.15);
   border-radius: 12px;
-  padding: 24px 28px;
+  padding: 20px 28px;
 }
 .waysnap-title { font-weight: bold; font-size: 1.3em; }
 .waysnap-keycap {
   border: 1px solid alpha(currentColor, 0.35);
   border-radius: 6px;
-  padding: 2px 8px;
+  padding: 1px 8px;
   font-weight: bold;
 }
 .waysnap-dim { opacity: 0.7; }
@@ -45,15 +45,20 @@ fn label(text: &str, class: &str) -> gtk::Label {
 }
 
 fn card(listing: &Listing) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 16);
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 12);
     card.add_css_class("waysnap-card");
     card.set_halign(gtk::Align::Center);
     card.set_valign(gtk::Align::Center);
+    // Marge autour de la carte, pour qu'elle ne touche jamais les bords.
+    card.set_margin_top(16);
+    card.set_margin_bottom(16);
+    card.set_margin_start(16);
+    card.set_margin_end(16);
     card.append(&label(&listing.title, "waysnap-title"));
 
     if !listing.shortcuts.is_empty() {
         let grid = gtk::Grid::new();
-        grid.set_row_spacing(8);
+        grid.set_row_spacing(4);
         grid.set_column_spacing(24);
         for (row, s) in (0..).zip(&listing.shortcuts) {
             let keys = label(&s.keys, "waysnap-keycap");
@@ -61,7 +66,15 @@ fn card(listing: &Listing) -> gtk::Box {
             grid.attach(&keys, 0, row, 1, 1);
             grid.attach(&label(&s.action, ""), 1, row, 1, 1);
         }
-        card.append(&grid);
+        // La liste défile si l'écran est trop petit (écran Pi 800×480, par
+        // exemple) ; sinon la zone prend sa hauteur naturelle et ne défile pas.
+        let scroller = gtk::ScrolledWindow::new();
+        scroller.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        scroller.set_propagate_natural_width(true);
+        scroller.set_propagate_natural_height(true);
+        scroller.set_vexpand(true);
+        scroller.set_child(Some(&grid));
+        card.append(&scroller);
     }
     for n in &listing.notes {
         let l = label(n, "");

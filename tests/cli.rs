@@ -282,3 +282,25 @@ fn keys_text_without_install_fails_with_hint() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("waysnap install"));
 }
+
+#[test]
+fn columns_are_installed_listed_and_removed_without_touching_user_regions() {
+    let s = Sandbox::new();
+    let user = "<?xml version=\"1.0\"?>\n<labwc_config>\n  <regions>\n    \
+<region name=\"mine\" x=\"50%\" y=\"50%\" width=\"50%\" height=\"50%\"/>\n  </regions>\n</labwc_config>\n";
+    fs::create_dir_all(s.rc().parent().unwrap()).unwrap();
+    fs::write(s.rc(), user).unwrap();
+    s.run(&["install"]);
+    let rc = fs::read_to_string(s.rc()).unwrap();
+    assert_eq!(rc.matches("<region name=\"waysnap-col-").count(), 4);
+    assert!(rc.contains("<region name=\"mine\""));
+    let out = s.run(&["keys", "--text"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("Super + 4 "))
+        .unwrap();
+    assert!(line.ends_with("Column 4 (right), a quarter wide"), "{line}");
+    s.run(&["uninstall"]);
+    assert_eq!(fs::read_to_string(s.rc()).unwrap(), user);
+}

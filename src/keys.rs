@@ -72,6 +72,7 @@ struct Bind {
     direction: Option<String>,
     combine: bool,
     command: Option<String>,
+    region: Option<String>,
 }
 
 fn parse_binds(block: &str) -> Vec<Bind> {
@@ -99,6 +100,7 @@ fn parse_binds(block: &str) -> Vec<Bind> {
                     direction: attr(t, "direction"),
                     combine: attr(t, "combine").is_some_and(|v| v == "yes" || v == "true"),
                     command: attr(t, "command"),
+                    region: attr(t, "region"),
                 });
             }
         }
@@ -167,6 +169,29 @@ fn describe(b: &Bind, lang: Lang) -> String {
                 (other, _) => other,
             };
             place.to_string()
+        }
+        ("SnapToRegion" | "ToggleSnapToRegion", _) => {
+            let region = b.region.clone().unwrap_or_default();
+            match region
+                .strip_prefix(rcxml::COLUMN_PREFIX)
+                .and_then(|n| n.parse::<u32>().ok())
+            {
+                Some(n) => {
+                    let side = match (n, rcxml::COLUMNS, fr) {
+                        (1, _, true) => " (gauche)",
+                        (1, _, false) => " (left)",
+                        (n, c, true) if n == c => " (droite)",
+                        (n, c, false) if n == c => " (right)",
+                        _ => "",
+                    };
+                    if fr {
+                        format!("Colonne {n}{side}, un quart de large")
+                    } else {
+                        format!("Column {n}{side}, a quarter wide")
+                    }
+                }
+                None => region,
+            }
         }
         ("ToggleMaximize", _) => if fr {
             "Agrandir / restaurer"
@@ -317,7 +342,20 @@ mod tests {
     fn lists_installed_shortcuts_in_french() {
         let l = listing(Some(&installed("W")), Lang::Fr);
         assert!(l.installed);
-        assert_eq!(l.shortcuts.len(), 10);
+        assert_eq!(l.shortcuts.len(), 14);
+        let cols: Vec<_> = l.shortcuts[10..]
+            .iter()
+            .map(|s| (s.keys.as_str(), s.action.as_str()))
+            .collect();
+        assert_eq!(
+            cols,
+            [
+                ("Super + 1", "Colonne 1 (gauche), un quart de large"),
+                ("Super + 2", "Colonne 2, un quart de large"),
+                ("Super + 3", "Colonne 3, un quart de large"),
+                ("Super + 4", "Colonne 4 (droite), un quart de large"),
+            ]
+        );
         assert_eq!(
             l.shortcuts[0],
             Shortcut {
@@ -342,6 +380,10 @@ mod tests {
         let l = listing(Some(&installed("C-A")), Lang::En);
         assert_eq!(l.shortcuts[0].keys, "Ctrl + Alt + ←");
         assert_eq!(l.shortcuts[0].action, "Left half");
+        assert!(l
+            .shortcuts
+            .iter()
+            .any(|s| s.keys == "Ctrl + Alt + 4" && s.action == "Column 4 (right), a quarter wide"));
         assert!(l
             .shortcuts
             .iter()

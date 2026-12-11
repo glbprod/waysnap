@@ -39,6 +39,8 @@ Raspberry Pi OS adds `Ctrl + Alt + ← / →` (left / right half) and
 
 - `Super + F`: maximize / restore.
 - `Super + keypad 7 / 9 / 1 / 3`: a quarter in one keystroke.
+- `Super + 1 / 2 / 3 / 4`: a full-height column, a quarter of the screen
+  wide, from left to right.
 - `Super + F1`: a window listing the shortcuts (see below).
 - A safe way in and out: a diff before anything is written, an atomic write,
   a backup, and an uninstall that leaves no trace.
@@ -64,6 +66,7 @@ waysnap also redefines `Super + arrows`, identically to labwc's defaults
 | `Super + F` | Maximize / restore |
 | `Super + keypad 7` / `9` | Top-left / top-right quarter |
 | `Super + keypad 1` / `3` | Bottom-left / bottom-right quarter |
+| `Super + 1` / `2` / `3` / `4` | Column 1 to 4, left to right: full height, a quarter of the screen wide |
 | `Super + F1` | Show / hide the shortcut window |
 
 The shortcut window lists the shortcuts actually installed (it reads the
@@ -78,10 +81,10 @@ the terminal.
 
 ### Debian package (recommended)
 
-Download `waysnap_0.2.0-1_arm64.deb` from the release page, then:
+Download `waysnap_0.3.0-1_arm64.deb` from the release page, then:
 
 ```sh
-sudo apt install ./waysnap_0.2.0-1_arm64.deb
+sudo apt install ./waysnap_0.3.0-1_arm64.deb
 waysnap install --dry-run   # see exactly what would change
 waysnap install             # write it and reload labwc
 ```
@@ -174,8 +177,15 @@ waysnap's: check with `waysnap uninstall --restore --dry-run` first.
 - `rc.xml` is edited as text, not parsed as XML. Unusual layouts (closing
   root tag on the same line as other content, `<keybind>` inside CDATA…)
   are handled conservatively, but not exhaustively.
-- Only halves and quarters. Custom regions (thirds, 2/3 + 1/3) and arranging
-  several windows at once are planned for 0.3.
+- The columns are labwc *regions* (`waysnap-col-1` … `waysnap-col-4`). Their
+  size is a share of the output's usable area, i.e. without panels: a quarter
+  of the width, the full height under the panel. When the width is not a
+  multiple of 4, labwc rounds to the pixel.
+- Declaring regions also turns on a labwc feature: while moving a window
+  with the mouse, holding Ctrl, Alt, Shift or Super shows the regions and
+  drops the window into one. Your own `<regions>`, if any, are kept.
+- Columns are fixed at four. Other layouts (thirds, 2/3 + 1/3) and
+  arranging several windows at once are not supported yet.
 
 ---
 
@@ -189,7 +199,7 @@ waysnap/
 ├── rc.xml.demo       — annotated example rc.xml
 ├── src/
 │   ├── main.rs       — CLI (install / uninstall / keys / show-config / reload)
-│   ├── rcxml.rs      — rc.xml text transformations (block, <default />, plans)
+│   ├── rcxml.rs      — rc.xml text transformations (block, columns, <default />, plans)
 │   ├── labwc.rs      — paths, -m detection, SIGHUP
 │   ├── fsops.rs      — atomic write, backup
 │   ├── diff.rs       — unified diff for --dry-run
@@ -219,4 +229,4 @@ was written with **Claude Opus 5.5** via **[Claude Code](https://claude.com/clau
 in the same way.
 
 **Lead developer:** glbprod — architecture, requirements & prompt engineering
-**Code generation:** Claude Sonnet 4.6 via OpenCode (0.1.0), Claude Opus 5.5 via Claude Code (0.2.0)
+**Code generation:** Claude Sonnet 4.6 via OpenCode (0.1.0), Claude Opus 5.5 via Claude Code (0.2.0, 0.3.0)
