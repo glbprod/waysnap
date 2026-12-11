@@ -24,8 +24,7 @@ gtk4 = { version = "0.11", optional = true, features = ["v4_12"] }
 gtk4-layer-shell = { version = "0.9", optional = true }
 
 [package.metadata.deb]
-# TODO(maintainer): add a contact address, e.g. "glbprod <adresse>".
-maintainer = "glbprod"
+maintainer = "glbprod <137829964+StimGlb@users.noreply.github.com>"
 copyright = "2026, glbprod"
 license-file = ["LICENSE", "0"]
 section = "x11"

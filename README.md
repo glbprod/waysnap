@@ -208,11 +208,15 @@ MIT, see [LICENSE](LICENSE).
 
 ## About
 
-This project was entirely written by **Claude Sonnet 4.6** via
+Version 0.1.0 was entirely written by **Claude Sonnet 4.6** via
 **[OpenCode](https://opencode.ai)**, an AI-powered coding agent for the
 terminal. From architecture decisions to edge-case handling and unit tests,
 every line of Rust was generated through a conversational session — no manual
 coding involved.
 
+Version 0.2.0 (safe install, uninstall, shortcut window, Debian package)
+was written with **Claude Opus 5.5** via **[Claude Code](https://claude.com/claude-code)**,
+in the same way.
+
 **Lead developer:** glbprod — architecture, requirements & prompt engineering
-**Code generation:** Claude Sonnet 4.6 via OpenCode
+**Code generation:** Claude Sonnet 4.6 via OpenCode (0.1.0), Claude Opus 5.5 via Claude Code (0.2.0)
