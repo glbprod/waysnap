@@ -1,16 +1,46 @@
 [package]
 name = "waysnap"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Window snapping helper for labwc (Wayland)"
-authors = []
+description = "Window snapping keybindings for labwc (Wayland)"
+authors = ["glbprod"]
+license = "MIT"
+repository = "https://github.com/glbprod/waysnap"
+readme = "README.md"
 
 [[bin]]
 name = "waysnap"
 path = "src/main.rs"
 
+[features]
+default = ["gui"]
+# Fenêtre `waysnap keys` (GTK4 + gtk4-layer-shell). Sans elle, `waysnap keys`
+# affiche la liste dans le terminal.
+gui = ["dep:gtk4", "dep:gtk4-layer-shell"]
+
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+gtk4 = { version = "0.11", optional = true, features = ["v4_12"] }
+gtk4-layer-shell = { version = "0.9", optional = true }
+
+[package.metadata.deb]
+maintainer = "glbprod <137829964+StimGlb@users.noreply.github.com>"
+copyright = "2026, glbprod"
+license-file = ["LICENSE", "0"]
+section = "x11"
+priority = "optional"
+extended-description = """\
+waysnap adds window snapping keybindings to labwc's rc.xml (halves, \
+quarters, maximize) and a Super+F1 window that lists them. Each user runs \
+`waysnap install` once; `waysnap uninstall` removes everything again."""
+# $auto (dpkg-shlibdeps) adds libgtk-4-1, libgtk4-layer-shell0, libglib2.0
+# and libc6 with their minimum versions.
+depends = "$auto, labwc (>= 0.20.2)"
+assets = [
+    ["target/release/waysnap", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/waysnap/", "644"],
+    ["CHANGELOG.md", "usr/share/doc/waysnap/", "644"],
+]
 
 [profile.release]
 opt-level = "z"

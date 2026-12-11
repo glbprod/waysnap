@@ -3,7 +3,8 @@
 # Targets:
 #   make build          — debug build (fast)
 #   make release        — optimized native build
-#   make cross          — cross-compile for aarch64 (Raspberry Pi 64-bit)
+#   make cross          — cross-compile for aarch64, CLI only (no GTK window)
+#   make deb            — build the Debian package (native build, needs cargo-deb)
 #   make install        — install binary to ~/.local/bin
 #   make uninstall      — remove binary from ~/.local/bin
 #   make test           — run unit tests
@@ -15,7 +16,7 @@ CARGO       := cargo
 INSTALL_DIR := $(HOME)/.local/bin
 CROSS_TARGET := aarch64-unknown-linux-gnu
 
-.PHONY: build release cross install uninstall test run-install show-config clean
+.PHONY: build release cross install install-cross uninstall test deb run-install show-config clean
 
 ## Default target
 build:
@@ -25,11 +26,11 @@ build:
 release:
 	$(CARGO) build --release
 
-## Cross-compile for aarch64 (Raspberry Pi 64-bit Raspbian)
+## Cross-compile for aarch64 without the GTK window (`waysnap keys` prints text)
 ## Requires: rustup target add aarch64-unknown-linux-gnu
 ##           apt install gcc-aarch64-linux-gnu (or equivalent cross toolchain)
 cross:
-	$(CARGO) build --release --target $(CROSS_TARGET)
+	$(CARGO) build --release --no-default-features --target $(CROSS_TARGET)
 
 ## Install native release binary to ~/.local/bin
 install: release
@@ -51,6 +52,13 @@ uninstall:
 ## Run unit tests
 test:
 	$(CARGO) test
+
+## Debian package, built natively (run on the Pi for arm64)
+## Requires: cargo install cargo-deb
+##           apt install libgtk-4-dev libgtk4-layer-shell-dev
+## Output:   target/debian/waysnap_<version>-1_<arch>.deb
+deb:
+	$(CARGO) deb
 
 ## Patch ~/.config/labwc/rc.xml and reload labwc (requires LABWC_PID to be set)
 run-install:

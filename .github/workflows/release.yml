@@ -1,5 +1,9 @@
 name: Release
 
+# Builds the arm64 .deb natively (GTK4 makes cross-compilation impractical)
+# inside Debian trixie, the base of Raspberry Pi OS trixie, so the package
+# links against the same GTK and gtk4-layer-shell versions as the Pi.
+
 on:
   push:
     tags:
@@ -10,50 +14,56 @@ permissions:
 
 jobs:
   build-and-release:
-    name: Build aarch64 & publish release
-    runs-on: ubuntu-latest
+    name: Build arm64 .deb & publish release
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
 
     steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config dpkg-dev \
+            libgtk-4-dev libgtk4-layer-shell-dev
+
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-unknown-linux-gnu
-
-      - name: Install cross-compiler
-        run: sudo apt-get install -y gcc-aarch64-linux-gnu
-
-      - name: Build aarch64 release
-        run: cargo build --release --target aarch64-unknown-linux-gnu
-
-      - name: Prepare binary
+      - name: Install Rust and cargo-deb
         run: |
-          cp target/aarch64-unknown-linux-gnu/release/waysnap waysnap-aarch64
-          sha256sum waysnap-aarch64 > waysnap-aarch64.sha256
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/cargo" install cargo-deb --locked
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Version from tag
+        id: v
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build .deb
+        run: |
+          cargo deb --locked
+          cd target/debian && sha256sum *.deb > SHA256SUMS
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            waysnap-aarch64
-            waysnap-aarch64.sha256
+            target/debian/*.deb
+            target/debian/SHA256SUMS
           body: |
-            ## Installation (Raspberry Pi / aarch64)
+            ## Installation (Raspberry Pi OS trixie, Pi 4 / Pi 5, arm64)
 
             ```sh
-            # Download
-            curl -LO https://github.com/glbprod/waysnap/releases/latest/download/waysnap-aarch64
-
-            # Verify checksum (optional)
-            curl -LO https://github.com/glbprod/waysnap/releases/latest/download/waysnap-aarch64.sha256
-            sha256sum -c waysnap-aarch64.sha256
-
-            # Install
-            chmod +x waysnap-aarch64
-            mv waysnap-aarch64 ~/.local/bin/waysnap
-
-            # Run
+            curl -LO https://github.com/glbprod/waysnap/releases/download/${{ github.ref_name }}/SHA256SUMS
+            curl -LO https://github.com/glbprod/waysnap/releases/download/${{ github.ref_name }}/waysnap_${{ steps.v.outputs.version }}-1_arm64.deb
+            sha256sum -c SHA256SUMS
+            sudo apt install ./waysnap_*_arm64.deb
+            waysnap install --dry-run   # preview
             waysnap install
             ```
+
+            See the README for what labwc already does on its own, and how to
+            uninstall (`waysnap uninstall` before `sudo apt remove waysnap`).
