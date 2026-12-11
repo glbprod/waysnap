@@ -14,6 +14,11 @@ pub const CREATED_MARKER: &str = "<!-- waysnap-created-file -->";
 /// rc.xml créé par waysnap, une fois le bloc retiré.
 pub const MINIMAL_EMPTY: &str = "<?xml version=\"1.0\"?>\n<labwc_config>\n</labwc_config>\n";
 
+/// Colonnes verticales : régions `waysnap-col-1` … `waysnap-col-4`, de gauche
+/// à droite, chacune large d'un quart de la zone utile de l'écran.
+pub const COLUMNS: u32 = 4;
+pub const COLUMN_PREFIX: &str = "waysnap-col-";
+
 /// Modificateurs reconnus par labwc (labwc-config(5), section KEYBOARD).
 const MODIFIERS: [&str; 6] = ["S", "C", "A", "W", "M", "H"];
 
@@ -107,7 +112,22 @@ pub fn keybind_block(o: &BlockOptions) -> String {
     </keybind>
 "#
     ));
+    s.push_str("\n    <!-- Vertical columns, a quarter of the screen wide (left to right) -->\n");
+    for n in 1..=COLUMNS {
+        s.push_str(&format!(
+            "    <keybind key=\"{m}-{n}\">\n      <action name=\"SnapToRegion\" region=\"{COLUMN_PREFIX}{n}\"/>\n    </keybind>\n"
+        ));
+    }
     s.push_str("  </keyboard>\n");
+    s.push_str("  <regions>\n");
+    for n in 1..=COLUMNS {
+        s.push_str(&format!(
+            "    <region name=\"{COLUMN_PREFIX}{n}\" x=\"{}%\" y=\"0%\" width=\"{}%\" height=\"100%\"/>\n",
+            (n - 1) * 100 / COLUMNS,
+            100 / COLUMNS
+        ));
+    }
+    s.push_str("  </regions>\n");
     s.push_str(&format!("  {END_MARKER}\n"));
     s
 }
@@ -402,6 +422,23 @@ mod tests {
             );
             assert!(b.contains(&bind), "missing {bind}");
         }
+    }
+
+    #[test]
+    fn columns_are_four_quarter_width_regions_bound_to_digits() {
+        let b = keybind_block(&opts("W"));
+        for (n, x) in [(1, 0), (2, 25), (3, 50), (4, 75)] {
+            assert!(b.contains(&format!(
+                "<keybind key=\"W-{n}\">\n      <action name=\"SnapToRegion\" region=\"waysnap-col-{n}\"/>"
+            )));
+            assert!(b.contains(&format!(
+                "<region name=\"waysnap-col-{n}\" x=\"{x}%\" y=\"0%\" width=\"25%\" height=\"100%\"/>"
+            )));
+        }
+        // Les régions sont dans le bloc : la désinstallation les retire aussi.
+        let r = b.find("<regions>").unwrap();
+        assert!(r > b.find("</keyboard>").unwrap() && r < b.find(END_MARKER).unwrap());
+        assert_eq!(keyboard_info(&b).keybinds, 14);
     }
 
     #[test]

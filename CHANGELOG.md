@@ -1,6 +1,19 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.3.0 — unreleased
+
+### Added
+- **Vertical columns**: `Super + 1 / 2 / 3 / 4` puts the active window in
+  column 1 to 4, left to right: full height, a quarter of the screen wide.
+  They are labwc regions (`waysnap-col-1` … `waysnap-col-4`) declared inside
+  the waysnap block, so `waysnap uninstall` removes them too; regions you
+  defined yourself are kept. Listed by `waysnap keys`.
+
+### Fixed
+- The shortcut window no longer overflows small screens (e.g. the
+  800×480 Raspberry Pi display): the list scrolls when it does not fit.
+
+## 0.2.0 — 2026-12-11
 
 First version offered as a ready-to-install package. Supported: Raspberry Pi
 OS trixie, labwc ≥ 0.20.2, Raspberry Pi 4 and 5 (arm64).
