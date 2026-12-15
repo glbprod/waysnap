@@ -196,6 +196,7 @@ waysnap/
 ├── Cargo.toml        — clap; GTK4 + gtk4-layer-shell behind the `gui` feature; cargo-deb metadata
 ├── Makefile          — build / install / deb targets
 ├── CHANGELOG.md
+├── RELEASING.md      — how to publish a version
 ├── rc.xml.demo       — annotated example rc.xml
 ├── src/
 │   ├── main.rs       — CLI (install / uninstall / keys / show-config / reload)
