@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-11
 
 ### Added
 - **Vertical columns**: `Super + 1 / 2 / 3 / 4` puts the active window in
