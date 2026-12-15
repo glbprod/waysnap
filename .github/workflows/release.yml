@@ -45,8 +45,9 @@ jobs:
       - name: Release notes (CHANGELOG + install)
         run: |
           v="${{ steps.v.outputs.version }}"
-          if grep -q "^## $v — unreleased" CHANGELOG.md; then
-            echo "CHANGELOG still says 'unreleased' for $v"; exit 1
+          v_re=$(printf '%s' "$v" | sed 's/\./\\./g')
+          if ! grep -qE "^## $v_re — [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "CHANGELOG has no dated section for $v (expected '## $v — YYYY-MM-DD')"; exit 1
           fi
           awk -v v="$v" '
             /^## / { if (found) exit; if (index($0, "## " v " ") == 1) { found = 1; next } }
